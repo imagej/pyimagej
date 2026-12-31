@@ -1701,13 +1701,16 @@ def _create_jvm(
 
 def _guess_java_version() -> int | None:
     # Ask scyjava what version of Java will be used.
+    major_version = None
     version_digits = None
-    if sj.jvm_started():
+    fetch_plan = sj.config.get_fetch_java()
+    # If fetching is disabled, the already-installed Java is the one to be used.
+    if sj.jvm_started() or fetch_plan == "never":
         try:
             version_digits = sj.jvm_version()
             _logger.debug(f"Detected existing Java version: {version_digits}")
             major_version = version_digits[0]
-        except JVMNotFoundException as e:
+        except (JVMNotFoundException, RuntimeError) as e:
             # This is OK -- it just means no already installed Java is known.
             # But scyjava might download and cache a JDK, so we'll proceed with
             # that understanding.
@@ -1717,7 +1720,6 @@ def _guess_java_version() -> int | None:
     # result will be invalid because that function is reporting on an
     # already-installed JVM available on the system. So let's be more
     # nuanced in how we predict the future here.
-    fetch_plan = sj.config.get_fetch_java()
     will_fetch = fetch_plan == "always" or (
         fetch_plan == "auto" and version_digits is None
     )
